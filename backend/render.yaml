@@ -3,6 +3,9 @@ services:
     name: opportubot-api
     runtime: python
     rootDir: backend
+    # Free instance: $0/month. Spins down after 15 min idle (~1 min cold start).
+    # Pinned here so a blueprint sync cannot silently move it back to a paid plan.
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
     envVars:
