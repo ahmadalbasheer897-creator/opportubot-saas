@@ -25,6 +25,9 @@ export const TR = {
     runPipeline:     "Run Pipeline",
     pipelineRunning: "⏳ Pipeline running...",
     pipelineStarted: "Pipeline started! New opportunities will appear in a moment.",
+    pipelineDone:    "Done — new opportunities added:",
+    pipelineNone:    "Finished, but no new opportunities were found. Try again later or widen your sources.",
+    pipelineWait:    "⏳ Searching and scoring… this can take up to a minute.",
     connectionError: "Connection error. Please try again.",
 
     updateCV:        "Update CV",
@@ -115,6 +118,9 @@ export const TR = {
     runPipeline:     "تشغيل البحث",
     pipelineRunning: "⏳ البحث جارٍ...",
     pipelineStarted: "بدأ البحث! ستظهر الفرص الجديدة بعد قليل.",
+    pipelineDone:    "تم — عدد الفرص الجديدة:",
+    pipelineNone:    "انتهى البحث ولم يجد فرصاً جديدة. جرّب لاحقاً أو وسّع المصادر.",
+    pipelineWait:    "⏳ جارٍ البحث والتقييم… قد يستغرق حتى دقيقة.",
     connectionError: "خطأ في الاتصال. حاول مجدداً.",
 
     updateCV:        "تحديث السيرة الذاتية",

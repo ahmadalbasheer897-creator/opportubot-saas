@@ -56,6 +56,7 @@ export default function Dashboard({ navigate, logout, user }) {
   const [loading,        setLoading]        = useState(true)
   const [pipelineRunning,setPipelineRunning] = useState(false)
   const [pipelineMsg,    setPipelineMsg]    = useState("")
+  const [pipelineOk,     setPipelineOk]     = useState(true)
   const [giftCode,       setGiftCode]       = useState("")
   const [giftMsg,        setGiftMsg]        = useState("")
   const [cvFile,         setCvFile]         = useState(null)
@@ -157,13 +158,34 @@ export default function Dashboard({ navigate, logout, user }) {
   useEffect(()=>{ if(!loading) loadOpps() },[filterType,filterStatus,minScore])
 
   const runPipeline = async () => {
-    setPipelineRunning(true); setPipelineMsg("")
+    const tr = makeTr(lang)
+    setPipelineRunning(true); setPipelineOk(true); setPipelineMsg(tr("pipelineWait"))
     try {
       const res  = await fetch(API+"/pipeline/run",{method:"POST",headers})
-      const data = await res.json()
-      if (res.ok){ setPipelineMsg(makeTr(lang)("pipelineStarted")); setTimeout(()=>{loadAll();setPipelineMsg("")},5000) }
-      else { setPipelineMsg(data.detail||"Failed"); setPipelineRunning(false) }
-    } catch { setPipelineMsg(makeTr(lang)("connectionError")); setPipelineRunning(false) }
+      const data = await res.json().catch(()=>({}))
+
+      // The backend answers 200 even when the search itself failed, flagging it
+      // with status:"error" — so res.ok alone must not be treated as success.
+      if (!res.ok) {
+        setPipelineOk(false)
+        setPipelineMsg(data.detail || data.message || "Failed")
+      } else if (data.status === "error") {
+        setPipelineOk(false)
+        setPipelineMsg(data.message || "Search error")
+      } else {
+        const n = Number(data.count) || 0
+        setPipelineOk(n > 0)
+        setPipelineMsg(n > 0 ? `${tr("pipelineDone")} ${n}` : tr("pipelineNone"))
+        await loadAll()
+      }
+    } catch {
+      setPipelineOk(false)
+      setPipelineMsg(tr("connectionError"))
+    } finally {
+      // Always re-enable the button. Previously the success path never reset
+      // this, so one click left it stuck on "running" until a page reload.
+      setPipelineRunning(false)
+    }
   }
 
   const uploadCV = async () => {
@@ -879,7 +901,7 @@ export default function Dashboard({ navigate, logout, user }) {
             <button style={{padding:"8px",background:pipelineRunning?"rgba(255,255,255,0.1)":"linear-gradient(135deg,#3b82f6,#8b5cf6)",color:"white",border:"none",borderRadius:8,fontWeight:600,cursor:pipelineRunning?"default":"pointer",fontSize:12,width:"100%"}} onClick={runPipeline} disabled={pipelineRunning}>
               {pipelineRunning?t("pipelineRunning"):t("runPipeline")}
             </button>
-            {pipelineMsg&&<div style={{fontSize:11,marginTop:8,padding:"6px 8px",borderRadius:6,background:pipelineMsg.includes("started")||pipelineMsg.includes("بدأ")?"rgba(16,185,129,0.1)":"rgba(239,68,68,0.1)",color:pipelineMsg.includes("started")||pipelineMsg.includes("بدأ")?C.green:C.red,border:"1px solid "+(pipelineMsg.includes("started")||pipelineMsg.includes("بدأ")?"rgba(16,185,129,0.2)":"rgba(239,68,68,0.2)")}}>{pipelineMsg}</div>}
+            {pipelineMsg&&<div style={{fontSize:11,marginTop:8,padding:"6px 8px",borderRadius:6,background:pipelineOk?"rgba(16,185,129,0.1)":"rgba(239,68,68,0.1)",color:pipelineOk?C.green:C.red,border:"1px solid "+(pipelineOk?"rgba(16,185,129,0.2)":"rgba(239,68,68,0.2)")}}>{pipelineMsg}</div>}
           </div>
 
           {/* CV hint */}
