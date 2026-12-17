@@ -108,7 +108,16 @@ async def search_opportunities(
     limit: int = 10,
     selected_sources: Optional[List[str]] = None,
 ) -> List[SearchResult]:
-    """Search for opportunities using Serper API with targeted site: filtering."""
+    """Search for opportunities using Serper API with targeted site: filtering.
+
+    Raises SearchError when the search provider itself fails (missing/invalid
+    key, no credits, timeout) so the caller can show the real reason instead of
+    a misleading "0 new opportunities".
+    """
+    if not settings.SERPER_API_KEY:
+        raise SearchError("SERPER_API_KEY is not set on the server")
+
+    errors: List[str] = []
 
     # Get domains to target
     domains = get_sources_for_type(opp_type, selected_sources)
@@ -169,8 +178,8 @@ async def search_opportunities(
             )
             results.append(result)
 
-    except Exception:
-        pass
+    except Exception as e:
+        errors.append(_describe_error(e))
 
     # If targeted search gave < 5 results, fall back to broad Google search
     if len(results) < 5:
@@ -204,10 +213,32 @@ async def search_opportunities(
                         country=country,
                         tags=opp_type,
                     ))
-        except Exception:
-            pass
+        except Exception as e:
+            errors.append(_describe_error(e))
+
+    # Both calls failed -> it's a provider problem, not "no opportunities".
+    if not results and errors:
+        raise SearchError("; ".join(dict.fromkeys(errors)))
 
     return results[:limit]
+
+
+class SearchError(Exception):
+    """The search provider (Serper) failed, as opposed to returning no results."""
+
+
+def _describe_error(e: Exception) -> str:
+    if isinstance(e, httpx.HTTPStatusError):
+        code = e.response.status_code
+        body = (e.response.text or "")[:200]
+        if code in (401, 403):
+            return f"Serper rejected the API key or has no credits left ({code}): {body}"
+        if code == 429:
+            return "Serper rate limit reached (429) — try again later"
+        return f"Serper HTTP {code}: {body}"
+    if isinstance(e, httpx.TimeoutException):
+        return "Serper timed out"
+    return f"{type(e).__name__}: {e}"
 
 
 def get_all_sources():
