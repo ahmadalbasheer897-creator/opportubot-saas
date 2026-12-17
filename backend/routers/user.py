@@ -135,13 +135,19 @@ async def run_pipeline(
     try:
         if preferred_types:
             # Run a separate search per preferred type and merge results
-            all_results = []
+            all_results, type_errors = [], []
             for ptype in preferred_types[:3]:  # limit to 3 types max
-                r = await search_opportunities(
-                    query=query, opp_type=ptype, limit=8,
-                    selected_sources=selected_sources
-                )
-                all_results.extend(r)
+                try:
+                    r = await search_opportunities(
+                        query=query, opp_type=ptype, limit=8,
+                        selected_sources=selected_sources
+                    )
+                    all_results.extend(r)
+                except Exception as te:
+                    type_errors.append(str(te))
+            # Only fail if every type failed; one bad type shouldn't hide the rest
+            if not all_results and type_errors:
+                raise Exception(type_errors[0])
             results = all_results[:20]
         else:
             results = await search_opportunities(
