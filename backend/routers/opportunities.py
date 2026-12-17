@@ -7,7 +7,7 @@ from database import get_db
 from models.models import User, UserOpportunity, SearchHistory, PlanType, OpportunityType
 from schemas.schemas import SearchRequest, SearchResponse, OpportunityCreate
 from auth import get_current_user
-from services.search_service import search_opportunities
+from services.search_service import search_opportunities, SearchError
 from services.ai_service import generate_search_summary, generate_cover_letter, generate_interview_questions
 import json
 
@@ -155,12 +155,17 @@ async def search(
 ):
     _check_and_increment_search(current_user, db)
 
-    results = await search_opportunities(
-        query=request.query,
-        opp_type=request.type.value if request.type else None,
-        country=request.country,
-        limit=request.limit,
-    )
+    try:
+        results = await search_opportunities(
+            query=request.query,
+            opp_type=request.type.value if request.type else None,
+            country=request.country,
+            limit=request.limit,
+        )
+    except SearchError as e:
+        # search_opportunities now raises instead of returning []. Without this
+        # the provider's own failure would surface here as an unhandled 500.
+        raise HTTPException(status_code=503, detail=str(e))
 
     ai_summary = None
     if current_user.plan != PlanType.free:
